@@ -71,8 +71,7 @@ parser.add_argument('-c', '--config', default='', type=str, metavar='FILE',
 
 parser = argparse.ArgumentParser(description='PyTorch ImageNet Training')
 
-# ------------------------------------- My params ---------------------------------------
-# Basic parameters
+# Experiment / distillation parameters
 parser.add_argument('--model', default='resnet18', type=str)
 parser.add_argument('--teacher', default='deit_tiny_patch16_224', type=str)
 parser.add_argument('--teacher-pretrained', default='', type=str)
@@ -146,11 +145,7 @@ parser.add_argument('--rcd-topo-weight', default=0.0025, type=float,
                     help='Topology consistency weight lambda_topo in RCD loss')
 parser.add_argument('--rcd-align-weight', default=1.0, type=float,
                     help='Reciprocal alignment loss weight multiplier in RCD (default 1.0)')
-# Compact SameDepth for ResMLP-S12 students only (paper recommended Compact RCD).
-# Default True: when student is resmlp_12_224, compress stage-projector internal
-# hidden dim (768 -> --rcd-adapter-dim, default 384) while keeping depths 3/2/1/1.
-# Non-ResMLP students never use Compact regardless of this flag.
-# Set --rcd-resmlp-compact false to reproduce original RCD projectors on ResMLP.
+# Compact stage projectors (ResMLP-S12 only; ignored for other students)
 parser.add_argument('--rcd-resmlp-compact', default=True,
                     type=lambda x: str(x).lower() in ('1', 'true', 'yes', 'y', 'on'),
                     help='Enable Compact SameDepth RCD projectors for ResMLP-S12 only (default: True)')
@@ -162,9 +157,8 @@ parser.add_argument('--save-distiller-checkpoint', action='store_true',
 # Misc
 parser.add_argument('--speedtest', action='store_true')
 
-parser.add_argument('--eval-interval', default=1, type=int)  # eval every 1 epochs before epochs * eval_interval_end
+parser.add_argument('--eval-interval', default=1, type=int)
 parser.add_argument('--eval-interval-end', default=0.75, type=float)
-# ---------------------------------------------------------------------------------------
 
 # Dataset parameters
 parser.add_argument('data_dir', metavar='DIR',
@@ -433,12 +427,8 @@ def main():
         args.rank = int(os.environ["RANK"])
         args.world_size = int(os.environ['WORLD_SIZE'])
         args.device = int(os.environ['LOCAL_RANK'])
-        # keep local_rank in sync with env so DDP device mapping is correct
         args.local_rank = args.device
-
-        # set device for this local process (LOCAL_RANK is 0..n-1)
         torch.cuda.set_device(args.device)
-        # log a little debugging info so multi-GPU issues are easier to trace in logs
         try:
             _logger.info(f"[Rank {args.rank}] LOCAL_RANK={os.environ.get('LOCAL_RANK')} CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')} => using device {args.device} (cuda:{args.device})")
         except Exception:
@@ -502,22 +492,19 @@ def main():
         teacher = create_model(
             args.teacher,
             num_classes=args.num_classes)
-        # 仅在提供且存在路径时加载教师权重，避免空字符串触发异常
         if args.teacher_pretrained:
             if os.path.isfile(args.teacher_pretrained):
-                # Robustly load teacher checkpoint while ignoring incompatible classifier head params
+                # Load teacher weights; skip classifier keys on shape mismatch
                 ckpt = torch.load(args.teacher_pretrained, map_location='cpu')
                 state_dict = None
                 if isinstance(ckpt, dict):
                     if 'state_dict' in ckpt and isinstance(ckpt['state_dict'], dict):
                         state_dict = ckpt['state_dict']
                     elif 'model' in ckpt and isinstance(ckpt['model'], dict):
-                        # Common for official Swin checkpoints
                         state_dict = ckpt['model']
                     elif all(torch.is_tensor(v) for v in list(ckpt.values())[:3]):
                         state_dict = ckpt
                 if state_dict is None:
-                    # fallback to timm helper if unexpected format
                     load_checkpoint(teacher, args.teacher_pretrained, use_ema=args.use_ema_teacher, strict=False)
                 else:
                     pruned = {}
@@ -526,7 +513,6 @@ def main():
                     for k, v in state_dict.items():
                         if k.startswith('module.'):
                             k = k[len('module.'):]
-                        # Skip classifier only when shape mismatches (e.g. CIFAR head vs ImageNet ckpt)
                         if k.startswith(('fc.', 'head.', 'classifier.')) and k in model_sd:
                             if tuple(model_sd[k].shape) != tuple(v.shape):
                                 skipped.append(k)
@@ -536,7 +522,6 @@ def main():
                     if len(skipped) > 0 and args.rank == 0:
                         _logger.info(f"Skipped loading classifier params for teacher: {skipped}")
                     if args.rank == 0:
-                        # Explicit classifier-load evidence (critical for ResNet50 ImageNet teachers)
                         for cls_key in ('fc.weight', 'fc.bias', 'head.weight', 'head.bias'):
                             if cls_key in pruned and cls_key in model_sd:
                                 equal = torch.equal(pruned[cls_key], teacher.state_dict()[cls_key])
@@ -547,7 +532,6 @@ def main():
                             elif cls_key in skipped:
                                 _logger.info(f"Teacher classifier param {cls_key}: skipped (shape mismatch)")
                     n_miss, n_unexp = len(missing), len(unexpected)
-                    # Classifier-only missing is acceptable for feature distillation.
                     miss_non_cls = [k for k in missing if not k.startswith(('fc.', 'head.', 'classifier.'))]
                     if (len(miss_non_cls) > 0 or n_unexp > 0) and args.rank == 0:
                         if len(miss_non_cls) > 20 or n_unexp > 20:
@@ -569,7 +553,7 @@ def main():
         if Distiller.requires_feat:
             register_new_forward(teacher)
 
-        # 冻结教师与否：命令行 --freeze-teacher 优先，其次看蒸馏器的 train_teacher 声明
+        # --freeze-teacher overrides distiller.train_teacher
         distiller_wants_train = hasattr(Distiller, 'train_teacher') and getattr(Distiller, 'train_teacher')
         freeze_teacher = getattr(args, 'freeze_teacher', False) or (not distiller_wants_train)
         if freeze_teacher:
@@ -822,7 +806,6 @@ def main():
         if save_ckpt:
             saver_dir = os.path.join(output_dir, 'checkpoint')
             os.makedirs(saver_dir, exist_ok=True)
-            # Optional: save full distiller (incl. projectors) via --save-distiller-checkpoint
             save_full_distiller = getattr(args, 'save_distiller_checkpoint', False)
             save_target = distiller if save_full_distiller else model
             saver = CheckpointSaver(

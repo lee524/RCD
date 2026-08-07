@@ -222,7 +222,6 @@ def _unpatchify(x, p):
     x: (N, L, patch_size**2 *C)
     imgs: (N, C, H, W)
     """
-    # p = self.patch_embed.patch_size[0]
     h = w = int(x.shape[1] ** .5)
     assert h * w == x.shape[1]
 

@@ -58,8 +58,7 @@ def rcd_final_loss(
 ):
     """Reciprocal Alignment + Topology Consistency.
 
-    L_align = diagonal_term + nu * off_diagonal_term
-    (implemented as elementwise square error, then scale off-diagonal by nu).
+    L_align = diag + nu * off-diag (squared error; off-diagonal scaled by nu).
     """
     if use_norm:
         feats_stu_norm = Normalize(feats_stu)
@@ -162,7 +161,7 @@ class RCD(BaseDistiller):
         self.rcd_projector.apply(init_weights)
 
     def _build_stage_projector(self, is_cnn_student, size_s, stage):
-        """Architecture-adaptive (default) or simple GAP/token-mean + linear projector."""
+        """Build stage projector (adaptive or simple)."""
         if self.rcd_proj_type == 'simple':
             if is_cnn_student:
                 in_chans, _, _ = size_s
