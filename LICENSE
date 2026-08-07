@@ -1,0 +1,29 @@
+Research-Only License
+======================
+
+Copyright (c) the authors. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to use, copy,
+and modify the Software solely for non-commercial academic research and
+educational purposes, subject to the following conditions:
+
+1. Non-commercial academic / research use, copying, and modification are
+   permitted.
+2. Commercial use of the Software, in whole or in part, is prohibited without
+   prior written permission from the copyright holders.
+3. If you use the Software (or a derivative) in academic work, you should cite
+   the corresponding paper.
+4. Redistribution of the Software or substantial portions of it for the purposes
+   allowed above must retain this license notice and the disclaimer below.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+This is a custom research-only license. It is not an OSI-approved open-source
+license (including MIT or Apache-2.0).

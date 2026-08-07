@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+*.so
+.Python
+
+# Envs / IDE
+.venv/
+venv/
+.env
+.env.*
+.idea/
+.vscode/
+*.swp
+
+# Training outputs / checkpoints / logs
+output/
+outputs/
+runs/
+*.pth
+*.pth.tar
+*.pt
+*.ckpt
+*.tar
+*.zip
+*.log
+train.log
+
+# Data (do not upload)
+data/
+cifar100/
+/imagenet/
+/imagenet1k/
+pretrained/
+model/
+model_i/
+
+# Local release-audit artifacts (keep out of public upload)
+.release_check/
+.release_audit/
+
+# Local launcher (not part of public upload)
+train.sh
+
+# OS
+.DS_Store
+Thumbs.db

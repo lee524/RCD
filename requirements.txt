@@ -1,0 +1,9 @@
+# Core runtime deps inferred from package imports (not a full pip freeze).
+# Install a CUDA PyTorch wheel matching your platform first if needed:
+#   https://pytorch.org/get-started/locally/
+torch
+torchvision
+numpy
+timm
+PyYAML
+Pillow
